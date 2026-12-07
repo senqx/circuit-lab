@@ -92,17 +92,16 @@ void testNandChallenges() {
   expect(check(andNands, 5).passed, "AND made from two NANDs passes every row");
   const Check ppaAnd = check(andNands, 5);
   expect(ppaAnd.design.area == 2 && ppaAnd.design.depth == 2
-      && ppaAnd.design.areaStar && ppaAnd.design.depthStar && ppaAnd.design.powerStar,
-      "Two NAND AND meets all three independent PPA teaching targets");
-  expect(ppaAnd.design.switchingTransitions == 8 && ppaAnd.design.switching == 8,
-      "Two-input AND averages one switching gate output across eight single-input changes");
-  Circuit extraSwitching = andNands;
-  extraSwitching.nodes.push_back({102, Kind::Not});
-  extraSwitching.wires.push_back({1, 0, 102, 0});
-  const Check extraPower = check(extraSwitching, 5);
-  expect(extraPower.passed && extraPower.design.switching == 12
-      && !extraPower.design.powerStar,
-      "Unused active gates consume estimated power even though the answer remains correct");
+      && ppaAnd.design.areaStar && ppaAnd.design.depthStar,
+      "Two NAND AND meets both optimization targets");
+  Circuit extraGate = andNands;
+  extraGate.nodes.push_back({102, Kind::Nand});
+  extraGate.wires.push_back({1, 0, 102, 0});
+  extraGate.wires.push_back({2, 0, 102, 1});
+  const Check extraArea = check(extraGate, 5);
+  expect(extraArea.passed && extraArea.design.area == 3 && !extraArea.design.areaStar
+      && extraArea.design.depthStar,
+      "An unused gate counts against NAND count without changing correctness or output depth");
   Circuit mixedAnd = andNands;
   mixedAnd.nodes.back().kind = Kind::Not;
   mixedAnd.wires.erase(mixedAnd.wires.begin() + 3);
@@ -149,11 +148,8 @@ void testNandChallenges() {
       expect(
           std::find(lesson.allowed.begin(), lesson.allowed.end(), Kind::Nand) != lesson.allowed.end(),
           "Every NAND challenge supplies NAND gates");
-      expect(result.design.supported && result.design.areaStar && result.design.depthStar && result.design.powerStar,
-          "One construction meets all three PPA targets: " + lesson.title);
-      const Check referenceScore = check(reference(lesson.id),lesson.id);
-      expect(referenceScore.design.supported && referenceScore.design.powerStar,
-          "Reference construction demonstrates an achievable power target: " + lesson.title);
+      expect(result.design.supported && result.design.areaStar && result.design.depthStar,
+          "One construction meets both optimization targets: " + lesson.title);
       ++challenges;
     }
   }
