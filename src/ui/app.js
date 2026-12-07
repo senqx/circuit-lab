@@ -68,13 +68,14 @@ const sortedInputs=()=>graph.nodes.filter(n=>n.kind==='INPUT').sort((a,b)=>a.id-
 const sortedOutputs=()=>graph.nodes.filter(n=>n.kind==='OUTPUT').sort((a,b)=>a.id-b.id);
 function readStorage(key, fallback) { try { return JSON.parse(platform.readText(`${STORAGE}:${key}`))??fallback; } catch { return fallback; } }
 function writeStorage(key,value) {
-  try { platform.writeText(`${STORAGE}:${key}`,JSON.stringify(value)); $('saved-label').textContent='Saved on this device'; }
-  catch { $('saved-label').textContent='Save unavailable · export to keep'; }
+  try { platform.writeText(`${STORAGE}:${key}`,JSON.stringify(value)); return true; }
+  catch { $('saved-label').textContent='Save unavailable · export to keep'; return false; }
 }
 function persist() {
-  writeStorage(`circuit:${activeKey()}`,{version:2,level:activeKey(),circuit:graph,inputs,practice,hints,explored});
-  writeStorage('progress',progress);
-  writeStorage('last',mode==='sandbox'?'sandbox':current.id);
+  const circuitSaved=writeStorage(`circuit:${activeKey()}`,{version:2,level:activeKey(),circuit:graph,inputs,practice,hints,explored});
+  const progressSaved=writeStorage('progress',progress);
+  const locationSaved=writeStorage('last',mode==='sandbox'?'sandbox':current.id);
+  if(circuitSaved&&progressSaved&&locationSaved) $('saved-label').textContent='Saved on this device';
 }
 function save() {
   clearTimeout(saveTimer);
@@ -617,7 +618,11 @@ function renderSidebar() {
     : `<button data-previous ${lessonIndex()===0?'disabled':''} title="Reopen the previous experiment with your saved circuit">← Previous</button><span>${lessonNumber()} / ${catalog.levels.length}</span><button data-forward>${progress.completed[current.id]?(!nextLevel()?'Free play mode':'Next'):'Skip'} →</button>`;
   $('lesson-list').innerHTML=catalog.chapters.map((chapter,index)=>{
     const lessons=catalog.levels.filter(l=>l.chapter===index),allDone=lessons.every(l=>progress.completed[l.id]);
-    return `<section class="chapter"><button class="chapter-toggle" data-chapter="${index}" aria-expanded="${openChapters.has(index)}"><span class="chapter-number">${String(index+1).padStart(2,'0')}</span>${esc(chapter.name)}<span class="${allDone?'chapter-check':'chevron'}">${allDone?'✓':openChapters.has(index)?'−':'+'}</span></button><div ${openChapters.has(index)?'':'hidden'}><p class="chapter-goal">${esc(chapter.goal)}</p>${lessons.map(l=>`<button class="lesson-link ${progress.completed[l.id]?'done':''} ${isMastered(l.id)?'mastered':''} ${mode==='journey'&&current.id===l.id?'active':''}" data-level="${l.id}" ${mode==='journey'&&current.id===l.id?'aria-current="step"':''}><span class="lesson-bullet">${progress.completed[l.id]?icon(isMastered(l.id)?'star':'check'):String(lessonNumber(l.id)).padStart(2,'0')}</span><span>${esc(l.title)}</span>${progress.completed[l.id]&&l.nandChallenge?`<span class="journey-stars" aria-label="${earnedStars(l.id)} of 3 stars">${earnedStars(l.id)}/3 ${icon('star')}</span>`:''}${mode==='journey'&&current.id===l.id?'<span class="current-arrow">›</span>':''}</button>`).join('')}</div></section>`;
+    return `<section class="chapter"><button class="chapter-toggle" data-chapter="${index}" aria-expanded="${openChapters.has(index)}"><span class="chapter-number">${String(index+1).padStart(2,'0')}</span>${esc(chapter.name)}<span class="${allDone?'chapter-check':'chevron'}">${allDone?'✓':openChapters.has(index)?'−':'+'}</span></button><div ${openChapters.has(index)?'':'hidden'}><p class="chapter-goal">${esc(chapter.goal)}</p>${lessons.map(l=>{
+      const done=!!progress.completed[l.id],count=earnedStars(l.id);
+      const mastered=done&&(!l.nandChallenge||count===3);
+      return `<button class="lesson-link ${done?'done':''} ${mastered?'mastered':''} ${mode==='journey'&&current.id===l.id?'active':''}" data-level="${l.id}" ${mode==='journey'&&current.id===l.id?'aria-current="step"':''}><span class="lesson-bullet">${done?icon(mastered?'star':'check'):String(lessonNumber(l.id)).padStart(2,'0')}</span><span>${esc(l.title)}</span>${done&&l.nandChallenge?`<span class="journey-stars" aria-label="${count} of 3 stars">${count}/3 ${icon('star')}</span>`:''}${mode==='journey'&&current.id===l.id?'<span class="current-arrow">›</span>':''}</button>`;
+    }).join('')}</div></section>`;
   }).join('');
 }
 function renderLevel() {
@@ -656,21 +661,19 @@ function renderLearn() {
     <div id="node-detail"></div>`;
   renderNodeDetail();renderGuidance();
 }
-function bestNands(id=current.id) {
-  const best=progress.completed[id]?.bestNands;
-  return Number.isInteger(best)&&best>=0&&best<=512?best:null;
-}
 const starKeys=['areaStar','depthStar'];
-function earnedStars(id=current.id) {
-  const record=progress.completed[id];
-  return record?1+starKeys.filter(key=>record.stars?.[key]===true).length:0;
+function optimizationStars(previous,score) {
+  return Object.fromEntries(starKeys.map(key=>[key,previous?.[key]===true||score?.[key]===true]));
 }
-function isMastered(id=current.id) {
-  return !!progress.completed[id]&&(!catalog.levels.find(l=>l.id===Number(id))?.nandChallenge||earnedStars(id)===3);
+function starAwards(id=current.id) {
+  const record=progress.completed[id];
+  return [!!record, ...starKeys.map(key=>record?.stars?.[key]===true)];
+}
+function earnedStars(id=current.id) {
+  return starAwards(id).filter(Boolean).length;
 }
 function completionStars() {
-  const record=progress.completed[current.id],earned=[!!record,record?.stars?.areaStar===true,record?.stars?.depthStar===true];
-  const count=earned.filter(Boolean).length;
+  const earned=starAwards(),count=earned.filter(Boolean).length;
   return `<span class="completion-stars" role="img" aria-label="${count} of 3 stars earned">${earned.map(value=>`<span class="${value?'earned':''}">${icon('star')}</span>`).join('')}<span class="star-count">${count}/3</span></span>`;
 }
 function showOptimizationIntroduction() {
@@ -680,13 +683,22 @@ function showOptimizationIntroduction() {
 }
 function challengeMarkup(result=null) {
   const goal=current.nandChallenge;if(!goal)return '';
-  const score=result?.designScore,earned=progress.completed[current.id]?.stars||{};
+  const score=result?.designScore;
+  const awards=starAwards();
+  const count=awards.filter(Boolean).length;
   const targets=[
-    {key:'completion',label:'Correctness',target:'Pass every test',awarded:!!progress.completed[current.id],value:result?.passed?'Passed':null,met:!!result?.passed},
-    {key:'areaStar',label:'NAND count',target:`≤ ${goal.target} NAND equivalents`,awarded:earned.areaStar===true,value:score?.area,met:score?.areaStar===true},
-    {key:'depthStar',label:'Circuit depth',target:`≤ ${goal.depthTarget} NAND stages`,awarded:earned.depthStar===true,value:score?.depth,met:score?.depthStar===true}
+    ['Correctness','Pass every test',result?.passed?'Passed ✓':''],
+    ['NAND count',`≤ ${goal.target} NAND equivalents`,measurement(score?.area,score?.areaStar)],
+    ['Circuit depth',`≤ ${goal.depthTarget} NAND stages`,measurement(score?.depth,score?.depthStar)]
   ];
-  return `<section class="nand-challenge ${earnedStars()===3?'achieved':''}" aria-label="Circuit challenges"><h3>Three stars · ${earnedStars()}/3 ★</h3><p>Pass every test to earn the first star. Then meet the NAND-count and circuit-depth targets to earn the other two. Stars from different successful designs add up.</p>${targets.map(item=>`<p class="ppa-target ${item.awarded?'earned':''}"><span aria-label="${item.awarded?'Earned':'Not earned'}">${item.awarded?'★':'☆'}</span> <strong>${item.label}</strong>: ${esc(item.target)}${score&&result?.passed&&item.key!=='completion'?` · this circuit: ${item.value}${item.met?' ✓':''}`:item.key==='completion'&&result?.passed?' · Passed ✓':''}</p>`).join('')}${score&&result?.passed&&!score.supported?'<p>This design works, but contains parts outside the NAND scoring model, so it cannot earn the optimization stars.</p>':''}<details><summary>How the game scores a design</summary><p>NAND count expands reusable combinational blocks into two-input NAND equivalents. NOT costs one; AND costs two. Every placed gate counts, including unused gates. Circuit depth is the longest NAND path from an input to an output. Wires and terminals are free. The two thresholds are fixed teaching goals, not proven mathematical minima or a claim of global optimality. This idealized model does not estimate real chip area, delay, or power.</p><p>Try removing repeated logic to reduce the NAND count, or balancing a circuit to shorten its longest path. Check after each change: a design must still pass every test.</p></details><button class="text-button" data-design-notes>Explore circuit design →</button></section>`;
+  function measurement(value,met) {
+    return result?.passed && score?.supported ? `this circuit: ${value}${met?' ✓':''}` : '';
+  }
+  const rows=targets.map(([label,target,detail],i)=>{
+    const earned=awards[i];
+    return `<p class="ppa-target ${earned?'earned':''}"><span aria-label="${earned?'Earned':'Not earned'}">${earned?'★':'☆'}</span> <strong>${label}</strong>: ${esc(target)}${detail?' · '+esc(detail):''}</p>`;
+  }).join('');
+  return `<section class="nand-challenge ${count===3?'achieved':''}" aria-label="Circuit challenges"><h3>Three stars · ${count}/3 ★</h3><p>Pass every test to earn the first star. Then meet the NAND-count and circuit-depth targets to earn the other two. Stars from different successful designs add up.</p>${rows}${score&&result?.passed&&!score.supported?'<p>This design works, but contains parts outside the NAND scoring model, so it cannot earn the optimization stars.</p>':''}<details><summary>How the game scores a design</summary><p>NAND count expands reusable combinational blocks into two-input NAND equivalents. NOT costs one; AND costs two. Every placed gate counts, including unused gates. Circuit depth is the longest NAND path from an input to an output. Wires and terminals are free. The two thresholds are fixed teaching goals, not proven mathematical minima or a claim of global optimality. This idealized model does not estimate real chip area, delay, or power.</p><p>Try removing repeated logic to reduce the NAND count, or balancing a circuit to shorten its longest path. Check after each change: a design must still pass every test.</p></details><button class="text-button" data-design-notes>Explore circuit design →</button></section>`;
 }
 function renderNodeDetail() {
   const el=$('node-detail'); if(!el)return;
@@ -813,7 +825,7 @@ async function checkCircuit() {
       if(practice){toast('The worked circuit passes every check. Start fresh when you’re ready to build it.','success');return;}
       const record={...progress.completed[id],parts:graph.nodes.filter(n=>!terminal(n)).length};
       // Completion is the first star; persist only the two optional optimization stars.
-      record.stars=Object.fromEntries(starKeys.map(key=>[key,record.stars?.[key]===true||r.designScore?.[key]===true]));
+      if(current.nandChallenge) record.stars=optimizationStars(record.stars,r.designScore);
       progress.completed[id]=record;save();renderSidebar();renderLearn();renderTest();showCompletion(r);
     } else {toast(r.total?`${r.correct} of ${r.total} checks passed. Let’s find the missing piece.`:r.error,'error');status(r.error,true);}
   } catch(e){toast(e.message,'error');}
@@ -1304,13 +1316,15 @@ async function boot() {
     parts=Object.fromEntries(catalog.components.map(c=>[c.key,c]));current=catalog.levels[0];
     migrateProgress();
     const saved=readStorage('progress',{completed:{}});
-    const completed=Object.fromEntries(Object.entries(saved.completed||{}).filter(([id])=>catalog.levels.some(l=>String(l.id)===id)));
-    // Legacy powerStar is retired. Completion itself is the correctness star.
-    // Retain old NAND-count and depth achievements, but discard the old power flag.
-    for(const [id,record] of Object.entries(completed)) {
-      if(record&&typeof record==='object'&&catalog.levels.find(l=>String(l.id)===id)?.nandChallenge) {
-        record.stars={areaStar:record.stars?.areaStar===true,depthStar:record.stars?.depthStar===true};
-      }
+    const completed={};
+    for(const lesson of catalog.levels) {
+      const record=saved?.completed?.[lesson.id];
+      if(!record) continue;
+      // Older saves can mark completion without storing a score object.
+      const normalized=typeof record==='object' && !Array.isArray(record)?{...record}:{};
+      if(lesson.nandChallenge) normalized.stars=optimizationStars(normalized.stars);
+      else delete normalized.stars;
+      completed[lesson.id]=normalized;
     }
     progress={completed};
     lastJourney=Number(readStorage('last-lesson',1));if(!catalog.levels.some(l=>l.id===lastJourney))lastJourney=1;

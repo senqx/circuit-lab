@@ -62,4 +62,20 @@ export async function releaseChecks({send,js,wait,assert,click}) {
   await wait(`document.body && !document.body.classList.contains('app-opening') && !window.__oldDocument && document.querySelectorAll("[data-toggle]").length===2`);
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:setup.identifier});
   await assert("!document.querySelector('.error-state') && document.querySelectorAll('[data-wire]').length===0",'A damaged workspace recovers to a playable starter');
+
+  // A small progress write can succeed even when the circuit exceeds storage quota.
+  const saveFailure=await js(`(()=>{
+    const original=Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem=function(key,value) {
+        if(key==='signal-garden-v2:circuit:sandbox') throw new DOMException('Full','QuotaExceededError');
+        return original.call(this,key,value);
+      };
+      window.dispatchEvent(new Event('pagehide'));
+      return document.getElementById('saved-label').textContent;
+    } finally {Storage.prototype.setItem=original;}
+  })()`);
+  if(!saveFailure.includes('Save unavailable')) throw Error('Partial save reported success');
+  await js("window.dispatchEvent(new Event('pagehide'))");
+  await assert("document.getElementById('saved-label').textContent==='Saved on this device'",'Saving recovers after storage becomes available');
 }

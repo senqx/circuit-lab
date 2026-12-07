@@ -27,6 +27,7 @@ async function choose(id,chapter){
  await click('#journey-nav');
  if(await js(`document.querySelector('[data-level="${id}"]').getClientRects().length===0`))await click(`[data-chapter="${chapter}"]`);
  await click(`[data-level="${id}"]`);
+ if(await js("document.querySelector('#modal[open] #start-ppa')!==null"))await click('#start-ppa');
  if(await js("getComputedStyle(document.getElementById('inspector')).position==='absolute' && !document.getElementById('inspector').hidden")){await click('#back-to-board');await wait("document.getElementById('inspector').hidden");}
 }
 async function example(){if(await js("document.getElementById('inspector').hidden"))await click('#task-toggle');await click('#example-button');await click('#load-example');await wait("document.querySelector('.preview-banner')");}
@@ -152,7 +153,9 @@ try {
  await wait("!document.getElementById('modal').dataset.turning");
  await assert("document.querySelector('.book-page').textContent.includes('Small rules') && document.querySelector('.binary-example')",'Handbook turns to gates and binary LEDs');
  await turnPage('#guide-next');await assert("document.querySelector('.book-index strong').textContent==='Circuit design' && document.getElementById('book-spread').textContent.includes('sum of products')",'The handbook teaches truth-table construction and simplification');
+ await turnPage('#guide-next');await assert("document.querySelector('.book-index strong').textContent==='Building with NAND'",'The handbook explains NAND construction');
  await turnPage('#guide-next');await assert("document.getElementById('guide-next').disabled && document.querySelector('.book-page').textContent.includes('Remember')",'The last handbook spread explains memory and tools');
+ await turnPage('#guide-previous');
  await turnPage('#guide-previous');
  await turnPage('#guide-previous');
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -202,7 +205,7 @@ try {
  console.log('PASS Right-click removes a wire and Undo restores it');
  await send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:out});
  const exported=path.join(out,'circuit-1.json');await fs.rm(exported,{force:true});await click('#export-button');
- for(let i=0;i<50;i++){try{await fs.access(exported);break;}catch{await delay(100);}}
+ for(let i=0;i<50;i++){if((await fs.stat(exported).catch(()=>null))?.size>0)break;await delay(100);}
  const exportedData=JSON.parse(await fs.readFile(exported,'utf8'));
  if(exportedData.version!==2||exportedData.circuit.wires.length!==1)throw Error('Export lost circuit data');
  await click('#clear-button');await click('#confirm-clear');

@@ -72,13 +72,13 @@ export async function curriculumChecks({send,js,wait,assert,click,screenshot}) {
   const nand={version:2,level:8,inputs:[0,1],circuit:{nodes:[node(1,'INPUT',0,0),node(2,'INPUT',0,216),node(100,'NAND',216,108),node(101,'NAND',432,0),node(102,'NAND',432,216),node(103,'NAND',648,108),node(50,'OUTPUT',864,108)],wires:[wire(1,100),wire(2,100,1),wire(1,101),wire(100,101,1),wire(2,102),wire(100,102,1),wire(101,103),wire(102,103,1),wire(103,50)]}};
   await reload(nand);await click('#check-button');await wait("document.querySelector('#modal-content .nand-challenge.achieved')");
   await js('window.dispatchEvent(new Event("beforeunload"))');
-  await assert(`${record}.stars.areaStar && ${record}.stars.depthStar && ${record}.stars.powerStar && !!document.querySelector('[data-level="8"] .lesson-bullet svg')`,'Four NANDs earn saved PPA stars and a vector journey star');
+  await assert(`${record}.stars.areaStar && ${record}.stars.depthStar && !('powerStar' in ${record}.stars) && !!document.querySelector('[data-level="8"] .lesson-bullet svg')`,'Four NANDs earn both optimization stars and a vector journey star');
   await screenshot('23-nand-achievement.png');await click('#stay-button');
   const larger=structuredClone(nand);larger.circuit.nodes.push(node(200,'NAND',648,324));
   await reload(larger);await click('#check-button');await wait("document.querySelector('#modal-content .nand-challenge')");
   await assert("document.querySelector('#modal-content .nand-challenge').textContent.includes('this circuit: 5')",'Unused gates count in the checked circuit');
   await js('window.dispatchEvent(new Event("beforeunload"))');
-  await assert(`${record}.stars.areaStar && ${record}.stars.depthStar && ${record}.stars.powerStar`,'A larger valid circuit preserves the previous stars');
+  await assert(`${record}.stars.areaStar && ${record}.stars.depthStar && !('powerStar' in ${record}.stars)`,'A larger valid circuit preserves the previous stars');
   await click('#stay-button');await reload();
   await assert("document.querySelector('#learn-panel .nand-challenge').textContent.includes('3/3 ★') && document.querySelector('[data-forward]').textContent.includes('Next')",'Completion and stars survive a page reload');
 

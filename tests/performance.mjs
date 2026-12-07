@@ -8,8 +8,8 @@ try {
   await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Performance.enable');
   await send('Network.setCacheDisabled',{cacheDisabled:true});
   await send('Emulation.setDeviceMetricsOverride',{width:1512,height:982,deviceScaleFactor:1,mobile:false});
-  await send('Page.navigate',{url});await wait("document.querySelector('[data-node]')");
-  if(await js("document.getElementById('modal').open"))await click('.modal-close');
+  await send('Page.navigate',{url});await wait("document.body && !document.body.classList.contains('app-opening') && document.querySelector('[data-node]')");
+  if(await js("document.getElementById('modal').open"))await key('Escape');
   if(await js("document.body.classList.contains('free-play')"))await click('[data-return]');
   for(const [id,values] of [[3,[1,1]],[20,[15,1]],[24,[15,0,0,1,0]]]) {
     const times=await js(`(async()=>{
@@ -25,7 +25,8 @@ try {
     })()`);
     await click('#journey-nav');
     if(await js(`document.querySelector('[data-level="${id}"]').getClientRects().length===0`))await click(`[data-chapter="${id===3?0:id===20?4:5}"]`);
-    await click(`[data-level="${id}"]`);await click('#example-button');await click('#load-example');
+    await click(`[data-level="${id}"]`);if(await js("document.getElementById('inspector').hidden"))await click('#task-toggle');
+    await click('#example-button');await click('#load-example');
     await wait("document.querySelector('.preview-banner') && !document.getElementById('modal').open");await delay(200);
     for(let i=0;i<values.length;i++) {
       const nodeId=i+1,value=values[i];

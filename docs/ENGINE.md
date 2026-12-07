@@ -240,3 +240,7 @@ with one circuit.
 Legacy progress is interpreted compatibly: an existing completed record earns
 the new correctness star, old NAND-count and depth stars are retained, and the
 retired switching/power flag is ignored.
+
+### Upgrading native clients from 1.0.0
+
+Rebuild C++ clients together with the shared library when upgrading to the count/depth scoring model. Removing the switching fields changes the layout of the public `DesignScore` and `Check` types. JSON clients should read `areaStar` and `depthStar` for optimization awards and `passed` for correctness.

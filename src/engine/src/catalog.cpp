@@ -973,24 +973,29 @@ const std::vector<Level>& levels() {
         },
         true);
     std::rotate(lessons.begin() + 3, lessons.begin() + 5, lessons.begin() + 6); // NAND, NOT, AND; IDs remain 6, 4, 5.
-    const std::map<Kind, std::pair<int, std::string>> nandGoals = {
-        {Kind::Not, {1, "Tie both inputs of one NAND to A."}},
-        {Kind::And, {2, "NAND A and B, then invert the result with a second NAND whose inputs are tied together."}},
-        {Kind::Or, {3, "Invert A and B with tied-input NANDs, then NAND those two results. This is De Morgan's law."}},
-        {Kind::Xor, {4, "Share T=NAND(A,B). Make U=NAND(A,T) and V=NAND(B,T), then Q=NAND(U,V)."}},
-        {Kind::Mux, {4, "Invert S with one NAND. Form NAND(A,NOT S) and NAND(B,S), then NAND those results."}},
+    struct NandGoal {
+      int count;
+      int depth;
+      const char* hint;
+    };
+    const std::map<Kind, NandGoal> nandGoals = {
+        {Kind::Not, {1, 1, "Tie both inputs of one NAND to A."}},
+        {Kind::And, {2, 2, "NAND A and B, then invert the result with a second NAND whose inputs are tied together."}},
+        {Kind::Or, {3, 2, "Invert A and B with tied-input NANDs, then NAND those two results. This is De Morgan's law."}},
+        {Kind::Xor, {4, 3, "Share T=NAND(A,B). Make U=NAND(A,T) and V=NAND(B,T), then Q=NAND(U,V)."}},
+        {Kind::Mux, {4, 3, "Invert S with one NAND. Form NAND(A,NOT S) and NAND(B,S), then NAND those results."}},
         {
             Kind::Demux,
-            {5, "Invert S. Form NAND(D,NOT S) and NAND(D,S), then invert each result with a tied-input NAND."},
+            {5, 3, "Invert S. Form NAND(D,NOT S) and NAND(D,S), then invert each result with a tied-input NAND."},
         },
         {
             Kind::HalfAdder,
-            {5, "Build the four-NAND XOR for S. Its first result T=NAND(A,B) can also make C=NAND(T,T). Share T."},
+            {5, 3, "Build the four-NAND XOR for S. Its first result T=NAND(A,B) can also make C=NAND(T,T). Share T."},
         },
         {
             Kind::FullAdder,
             {
-                9,
+                9, 6,
                 "Use four-NAND XOR stages for P=A XOR B and S=P XOR Cin. NAND the first intermediate result from each "
                 "stage to get carry-out C.",
             },
@@ -1000,11 +1005,9 @@ const std::vector<Level>& levels() {
     for (Level& r_lesson : lessons) {
       const auto goal = nandGoals.find(r_lesson.target);
       if (goal != nandGoals.end()) {
-        r_lesson.nandTarget = goal->second.first;
-        const std::map<Kind, int> depths = {{Kind::Not,1},{Kind::And,2},{Kind::Or,2},
-            {Kind::Xor,3},{Kind::Mux,3},{Kind::Demux,3},{Kind::HalfAdder,3},{Kind::FullAdder,6}};
-        r_lesson.depthTarget = depths.at(r_lesson.target);
-        r_lesson.nandHint = goal->second.second;
+        r_lesson.nandTarget = goal->second.count;
+        r_lesson.depthTarget = goal->second.depth;
+        r_lesson.nandHint = goal->second.hint;
       }
 
       const auto addPart = [&](Kind kind) {

@@ -19,9 +19,10 @@ const url=`http://127.0.0.1:${server.address().port}/lab/`;
 const {send,js,wait,click,pin,assert:check,close,errors}=await connectBrowser(process.argv[2]);
 const expected="document.querySelector('[data-node=\"50\"] .terminal-value')?.textContent";
 try {
+  await send('Emulation.setDeviceMetricsOverride',{width:1512,height:982,deviceScaleFactor:1,mobile:false});
   await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
   await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  await send('Page.navigate',{url});await wait("document.querySelector('[data-node]')");
+  await send('Page.navigate',{url});await wait("document.body && !document.body.classList.contains('app-opening') && document.querySelector('#close-guide')");
   await click('#close-guide');
   await pin(1,0,1);await pin(50,0,0);await click('[data-toggle="1"] rect');
   await wait(`${expected}==='1'`);
@@ -37,7 +38,7 @@ try {
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   await js('window.__oldDocument=true');await send('Page.reload');
-  await wait(`!window.__oldDocument && ${expected}==='1'`);
+  await wait(`!window.__oldDocument && document.body && !document.body.classList.contains('app-opening') && ${expected}==='1'`);
   await check('!document.querySelector(".error-state")','A fresh page and worker start offline with saved progress');
   await click('[data-toggle="1"] rect');await wait(`${expected}==='0'`);
   await click('#check-button');await wait("document.querySelector('dialog[open]')");

@@ -1,6 +1,7 @@
 import {connectBrowser} from './cdp.mjs';
 const b=await connectBrowser(process.argv[3]);const {send,js,wait,assert,click}=b;
 try{
+ await send('Emulation.setDeviceMetricsOverride',{width:1512,height:982,deviceScaleFactor:1,mobile:false});
  await send('Page.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
  await send('Storage.clearDataForOrigin',{origin:new URL(process.argv[2]).origin,storageTypes:'service_workers,cache_storage'});
  const fixture={version:2,level:5,inputs:[0,0],circuit:{nodes:[
@@ -16,7 +17,7 @@ try{
  const legacy={completed:{
   '5':{parts:4,stars:{areaStar:true,depthStar:true,powerStar:true}},
   '4':{parts:1,stars:{areaStar:true,depthStar:false,powerStar:false}},
-  '6':{parts:1,stars:{areaStar:false,depthStar:true,powerStar:false}},
+  '9':{parts:1,stars:{areaStar:false,depthStar:true,powerStar:false}},
   '8':{parts:1,stars:{areaStar:false,depthStar:false,powerStar:true}}
  }};
  const setup=await send('Page.addScriptToEvaluateOnNewDocument',{source:`localStorage.removeItem('signal-garden-v2:ppa-introduced');localStorage.setItem('signal-garden-v2:welcome','true');localStorage.setItem('signal-garden-v2:last','5');localStorage.setItem('signal-garden-v2:circuit:5',${JSON.stringify(JSON.stringify(fixture))});localStorage.setItem('signal-garden-v2:progress',${JSON.stringify(JSON.stringify(legacy))});`});
@@ -29,11 +30,10 @@ try{
  await assert("document.querySelector('#modal-content').textContent.includes('this circuit: 4')",'Revisited circuit is evaluated using the new NAND-count target');
  await assert("document.querySelectorAll('.completion-stars>span.earned').length===3 && document.querySelectorAll('.completion-stars svg').length===3",'Completion heading shows three retained reward stars');
  await assert("!document.querySelector('#modal-content').textContent.includes('Power')",'The retired switching/power target is absent from the challenge UI');
- await b.delay(250);
- await assert("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['5'].stars.areaStar&&p.completed['5'].stars.depthStar&&!('powerStar' in p.completed['5'].stars)})()",'Legacy optimization progress is migrated without retaining the retired power flag');
+ await wait("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['5'].stars.areaStar&&p.completed['5'].stars.depthStar&&!('powerStar' in p.completed['5'].stars)})()",'Legacy optimization progress is migrated without retaining the retired power flag');
  await click('#stay-button');await click('#journey-nav');
  await assert("document.querySelector('[data-level=\"5\"]').classList.contains('mastered') && document.querySelector('[data-level=\"5\"] .journey-stars').textContent.trim()==='3/3'",'Journey preserves old three-star mastery');
- await assert("document.querySelector('[data-level=\"4\"] .journey-stars').textContent.trim()==='2/3' && document.querySelector('[data-level=\"6\"] .journey-stars').textContent.trim()==='2/3'",'Legacy area-only and depth-only progress each map to two stars');
+ await assert("document.querySelector('[data-level=\"4\"] .journey-stars').textContent.trim()==='2/3' && document.querySelector('[data-level=\"9\"] .journey-stars').textContent.trim()==='2/3'",'Legacy area-only and depth-only progress each map to two stars');
  await assert("document.querySelector('[data-level=\"8\"] .journey-stars').textContent.trim()==='1/3'",'A legacy power-only completion maps to the new correctness star');
  const notCircuit={version:2,level:4,inputs:[0],circuit:{nodes:[
   {id:1,kind:'INPUT',width:1,x:0,y:0},{id:100,kind:'NAND',width:1,x:200,y:0},
@@ -42,7 +42,7 @@ try{
  await js(`localStorage.setItem('signal-garden-v2:circuit:4',${JSON.stringify(JSON.stringify(notCircuit))})`);
  await click('[data-level="4"]');await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("document.querySelector('#modal-content').textContent.includes('3/3 ★')",'Revisiting a partially optimized old level can earn the missing depth star under the new rule');
- await assert("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['4'].stars.areaStar&&p.completed['4'].stars.depthStar})()",'Revisiting merges newly earned optimization stars without losing old ones');
+ await wait("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['4'].stars.areaStar&&p.completed['4'].stars.depthStar})()",'Revisiting merges newly earned optimization stars without losing old ones');
  await click('#stay-button');await click('#journey-nav');
  const orCircuit={version:2,level:7,inputs:[0,0],circuit:{nodes:[
   {id:1,kind:'INPUT',width:1,x:0,y:0},{id:2,kind:'INPUT',width:1,x:0,y:180},
@@ -58,7 +58,7 @@ try{
  await js(`localStorage.setItem('signal-garden-v2:circuit:7',${JSON.stringify(JSON.stringify(orCircuit))})`);
  await click('[data-level="7"]');await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("document.querySelector('#modal-content').textContent.includes('1/3 ★')",'A new level earns its correctness star even when neither optimization target is met');
- await assert("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['7']&&!p.completed['7'].stars.areaStar&&!p.completed['7'].stars.depthStar})()",'New completion persists without a redundant correctness flag');
+ await wait("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['7']&&!p.completed['7'].stars.areaStar&&!p.completed['7'].stars.depthStar})()",'New completion persists without a redundant correctness flag');
  await click('#stay-button');await click('#journey-nav');
  await assert("document.querySelector('[data-level=\"7\"] .journey-stars').textContent.trim()==='1/3'",'Revisiting a newly completed level retains its correctness star');
  const first={version:2,level:1,inputs:[0],circuit:{nodes:[{id:1,kind:'INPUT',width:1,x:0,y:0},{id:50,kind:'OUTPUT',width:1,x:200,y:0}],wires:[{from:1,output:0,to:50,input:0}]}};

@@ -1,3 +1,11 @@
+# Android 1.1.0
+
+The Android package keeps the application ID `senqx.circuitlab` and increments the version code from 6 to 7. Challenge stars now reward correctness, NAND count, and circuit depth. Existing completions and count/depth achievements carry over. Partial storage failures keep the save warning visible.
+
+The [1.1.0 GitHub release](https://github.com/senqx/circuit-lab/releases/tag/v1.1.0) contains the signed Play Console upload bundle, a signed APK for direct installation, and SHA-256 checksums.
+
+---
+
 # Android 1.0.0 — accepted gameplay checkpoint
 
 Checkpoint recorded on 23 October 2026. The player tested 1.0.0-rc.1 on a phone and accepted the app for the initial release. Version 1.0.0 uses the same game assets and engine, with Android version code increased from 5 to 6. Android `assembleRelease`, `bundleRelease` and `lintRelease` passed; the signed AAB verified successfully.
