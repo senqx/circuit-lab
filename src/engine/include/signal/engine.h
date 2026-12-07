@@ -159,10 +159,6 @@ struct DesignScore {
   bool supported = false;
   bool areaStar = false;
   bool depthStar = false;
-  int switching = 0;
-  int switchingTarget = 0;
-  int switchingTransitions = 0; // Divide switching totals by this for mean activity.
-  bool powerStar = false;
 };
 
 struct Check {
