@@ -387,11 +387,7 @@ const char* circuit_check(void* p_handle, int levelId) {
         {"nandChallenge", challengeJson(result.nand)},
         {"designScore", objectJson({{"area",integerJson(result.design.area)},
           {"depth",integerJson(result.design.depth)}, {"supported",booleanJson(result.design.supported)},
-          {"areaStar",booleanJson(result.design.areaStar)}, {"depthStar",booleanJson(result.design.depthStar)},
-          {"switching",integerJson(result.design.switching)},
-          {"switchingTarget",integerJson(result.design.switchingTarget)},
-          {"switchingTransitions",integerJson(result.design.switchingTransitions)},
-          {"powerStar",booleanJson(result.design.powerStar)}})},
+          {"areaStar",booleanJson(result.design.areaStar)}, {"depthStar",booleanJson(result.design.depthStar)}})},
     });
   });
 }

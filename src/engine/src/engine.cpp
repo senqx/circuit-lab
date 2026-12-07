@@ -33,11 +33,6 @@ class CompiledCircuit {
 public:
   explicit CompiledCircuit(const Circuit& circuit);
   Result run(const std::vector<int>& inputs, const State& state, bool tick, bool details);
-  std::vector<int> activity() const {
-    std::vector<int> values;
-    for (const PortRef output : m_activityOutputs) values.push_back(value(output));
-    return values;
-  }
 
 private:
   NodePorts expand(const Circuit& circuit, const std::string& prefix, bool top, int depth = 0);
@@ -49,7 +44,6 @@ private:
   std::map<int, int> m_contactNodes;
   std::vector<int> m_inputNodes;
   std::vector<PortRef> m_outputs;
-  std::vector<PortRef> m_activityOutputs;
   std::vector<int> m_order;
 };
 
@@ -131,8 +125,6 @@ NodePorts CompiledCircuit::expand(const Circuit& circuit, const std::string& pre
     const int begin = static_cast<int>(m_nodes.size());
     if (!spec.definition.nodes.empty()) {
       references[node.id] = expand(spec.definition, key + ".", false, depth + 1);
-      if (node.kind == Kind::Nand)
-        for (const PortRef output : references[node.id].outputs) m_activityOutputs.push_back(output);
       // An unwired teaching-switch EN defaults to 0; wired unknowns propagate.
       if (node.kind == Kind::Gate || node.kind == Kind::ClosedGate) {
         m_nodes.at(references[node.id].inputs.at(1).node).unwired = 0;
@@ -490,35 +482,6 @@ std::vector<int> designDepths(const Circuit& circuit, const std::vector<int>& in
   }
   return output;
 }
-struct SwitchingActivity {
-  int changes = 0;
-  int transitions = 0;
-};
-SwitchingActivity switchingActivity(const Circuit& circuit, const std::vector<TestRow>& rows) {
-  CompiledCircuit compiled(circuit);
-  std::vector<std::vector<int>> settled;
-  for (const TestRow& row : rows) {
-    compiled.run(row.inputs,{},false,false);
-    settled.push_back(compiled.activity());
-  }
-  SwitchingActivity activity;
-  // Test each direction of every single-bit input change equally. No arbitrary
-  // truth-table ordering, and no multi-input transitions or transient glitches.
-  for (std::size_t a = 0; a < rows.size(); ++a) {
-    for (std::size_t b = 0; b < rows.size(); ++b) {
-      int changedBits = 0;
-      for (std::size_t input = 0; input < rows[a].inputs.size(); ++input) {
-        unsigned difference = static_cast<unsigned>(rows[a].inputs[input] ^ rows[b].inputs[input]);
-        while (difference) { changedBits += difference & 1u; difference >>= 1; }
-      }
-      if (changedBits != 1) continue;
-      ++activity.transitions;
-      for (std::size_t i = 0; i < settled[a].size(); ++i)
-        if (settled[a][i] != settled[b][i]) ++activity.changes;
-    }
-  }
-  return activity;
-}
 } // namespace
 
 Check check(const Circuit& circuit, int levelId) {
@@ -558,12 +521,6 @@ Check check(const Circuit& circuit, int levelId) {
       if (!depths.empty()) result.design.depth = *std::max_element(depths.begin(),depths.end());
       result.design.areaStar = result.design.supported && result.design.area <= result.design.areaTarget;
       result.design.depthStar = result.design.supported && result.design.depth <= result.design.depthTarget;
-      const auto activity = switchingActivity(circuit,result.rows);
-      result.design.switching = activity.changes;
-      result.design.switchingTransitions = activity.transitions;
-      result.design.switchingTarget = switchingActivity(reference(levelId),result.rows).changes;
-      result.design.powerStar = result.design.supported
-          && result.design.switching <= result.design.switchingTarget;
     }
     if (lesson.nandTarget) {
       result.nand.eligible = result.passed && result.nand.otherParts == 0;
