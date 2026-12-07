@@ -387,7 +387,7 @@ const char* circuit_check(void* p_handle, int levelId) {
         {"nandChallenge", challengeJson(result.nand)},
         {"designScore", objectJson({{"area",integerJson(result.design.area)},
           {"depth",integerJson(result.design.depth)}, {"supported",booleanJson(result.design.supported)},
-          {"areaStar",booleanJson(result.design.areaStar)}, {"depthStar",booleanJson(result.design.depthStar)},
+          {"areaStar",booleanJson(result.design.areaStar)}, {"depthStar",booleanJson(result.design.depthStar)}})},
     });
   });
 }
