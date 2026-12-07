@@ -595,7 +595,7 @@ function loadLevel(id) {
   ++revision;++simTicket;
   toggleJourney(false);
   renderLevel();save();fit();scheduleSimulation();
-  if(mode==='journey'&&current.nandChallenge&&readStorage('welcome',false)&&!readStorage('ppa-introduced',false))showPpaIntroduction();
+  if(mode==='journey'&&current.nandChallenge&&readStorage('welcome',false)&&!readStorage('ppa-introduced',false))showOptimizationIntroduction();
   $('learning-path').querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'center'});
 }
 function renderSidebar() {
@@ -660,28 +660,33 @@ function bestNands(id=current.id) {
   const best=progress.completed[id]?.bestNands;
   return Number.isInteger(best)&&best>=0&&best<=512?best:null;
 }
-const starKeys=['areaStar','depthStar','powerStar'];
-function earnedStars(id=current.id){return starKeys.filter(key=>progress.completed[id]?.stars?.[key]===true).length;}
+const starKeys=['areaStar','depthStar'];
+function earnedStars(id=current.id) {
+  const record=progress.completed[id];
+  return record?1+starKeys.filter(key=>record.stars?.[key]===true).length:0;
+}
 function isMastered(id=current.id) {
   return !!progress.completed[id]&&(!catalog.levels.find(l=>l.id===Number(id))?.nandChallenge||earnedStars(id)===3);
 }
 function completionStars() {
-  const count=earnedStars();
-  return `<span class="completion-stars" role="img" aria-label="${count} of 3 optimization stars earned">${starKeys.map(key=>`<span class="${progress.completed[current.id]?.stars?.[key]?'earned':''}">${icon('star')}</span>`).join('')}<span class="star-count">${count}/3</span></span>`;
+  const record=progress.completed[current.id],earned=[!!record,record?.stars?.areaStar===true,record?.stars?.depthStar===true];
+  const count=earned.filter(Boolean).length;
+  return `<span class="completion-stars" role="img" aria-label="${count} of 3 stars earned">${earned.map(value=>`<span class="${value?'earned':''}">${icon('star')}</span>`).join('')}<span class="star-count">${count}/3</span></span>`;
 }
-function showPpaIntroduction() {
-  modal(`<span class="lesson-tag">FROM BUILDING TO ENGINEERING</span><h2>A working circuit is just the beginning.</h2><p>You know how to make signals work. Now the challenge grows: build a correct circuit, then explore how efficiently it works.</p><div class="ppa-introduction"><p><strong>Power</strong> · Make fewer gates switch.</p><p><strong>Performance</strong> · Shorten the longest gate path.</p><p><strong>Area</strong> · Use less gate logic.</p></div><p>A working circuit still completes each task. These challenges add three stars, one per target. Every current PPA challenge has a circuit that meets all three targets together. You can also earn stars with different working designs; earned stars stay yours.</p><p>Real engineers balance these goals: improving one can cost another. Our scores are simplified estimates to help you explore that tradeoff.</p><div class="modal-actions"><button id="start-ppa" class="button primary">Let’s engineer it ${icon('arrow')}</button></div>`, 'ppa-introduction');
+function showOptimizationIntroduction() {
+  modal(`<span class="lesson-tag">FROM BUILDING TO ENGINEERING</span><h2>First make it work. Then make it better.</h2><p>Every challenge has three stars. The first is for a correct circuit: pass every test. The other two reward a smaller NAND-equivalent count and a shorter NAND path.</p><div class="ppa-introduction"><p><strong>Correctness</strong> · Pass every test.</p><p><strong>NAND count</strong> · Meet the gate-count target.</p><p><strong>Circuit depth</strong> · Meet the maximum path-depth target.</p></div><p>You can earn the two optimization stars on different successful designs. Previously earned stars stay yours. These are fixed teaching targets, not proof that a circuit is globally optimal.</p><div class="modal-actions"><button id="start-ppa" class="button primary">Let’s build ${icon('arrow')}</button></div>`, 'optimization-introduction');
   writeStorage('ppa-introduced',true);
   $('start-ppa').onclick=()=>$('modal').close();
 }
 function challengeMarkup(result=null) {
   const goal=current.nandChallenge;if(!goal)return '';
   const score=result?.designScore,earned=progress.completed[current.id]?.stars||{};
-  const meanSwitching=value=>Number.isInteger(score?.switchingTransitions)&&score.switchingTransitions>0?(value/score.switchingTransitions).toFixed(2):'—';
-  const labels=[['areaStar','Area',`≤ ${goal.target} NAND equivalents`,score?.area],
-    ['depthStar','Performance',`≤ ${goal.depthTarget} NAND stages`,score?.depth],
-    ['powerStar','Power','Switch fewer gates · average ≤ reference',score?meanSwitching(score.switching):null]];
-  return `<section class="nand-challenge ${earnedStars()===3?'achieved':''}" aria-label="Optional PPA targets"><h3>PPA targets · ${earnedStars()}/3 ★</h3><p>Power, Performance and Area use simplified estimates to teach circuit design tradeoffs, not real chip measurements.</p><p>A working circuit wins. All three targets can be met in one circuit. You can also earn stars across different working designs; earlier stars stay earned.</p>${labels.map(([key,label,target,value])=>`<p class="ppa-target ${earned[key]?'earned':''}"><span aria-label="${earned[key]?'Earned':'Not earned'}">${earned[key]?'★':'☆'}</span> <strong>${label}</strong>: ${esc(target)}${score&&result.passed?` · this circuit: ${value}${key==='powerStar'?` / ${meanSwitching(score.switchingTarget)} gate outputs per input change`:''}${score[key]?' ✓':''}`:''}</p>`).join('')}${score&&result.passed&&!score.supported?'<p>This design works, but contains parts outside the scoring library.</p>':''}<details><summary>How the game estimates PPA</summary><p>Area counts NAND equivalents inside all placed blocks: NOT costs 1, AND costs 2. Performance is estimated from the longest NAND path to an output: fewer stages mean a faster circuit. Power estimates the average number of internal gate outputs that switch when one input changes. Switching uses energy: try to make fewer gates switch. The average must be no higher than the reference circuit. We test every single-input change equally and give each internal NAND-equivalent gate output equal weight; transient glitches are ignored. Wires are free. These are teaching estimates, not physical chip measurements or proven minimums.</p><p>Reduce repeated logic for area, shorten paths for performance, and reduce switching for power. Improving one can cost another, but sometimes simplification improves all three.</p></details><button class="text-button" data-design-notes>Explore circuit design →</button></section>`;
+  const targets=[
+    {key:'completion',label:'Correctness',target:'Pass every test',awarded:!!progress.completed[current.id],value:result?.passed?'Passed':null,met:!!result?.passed},
+    {key:'areaStar',label:'NAND count',target:`≤ ${goal.target} NAND equivalents`,awarded:earned.areaStar===true,value:score?.area,met:score?.areaStar===true},
+    {key:'depthStar',label:'Circuit depth',target:`≤ ${goal.depthTarget} NAND stages`,awarded:earned.depthStar===true,value:score?.depth,met:score?.depthStar===true}
+  ];
+  return `<section class="nand-challenge ${earnedStars()===3?'achieved':''}" aria-label="Circuit challenges"><h3>Three stars · ${earnedStars()}/3 ★</h3><p>Pass every test to earn the first star. Then meet the NAND-count and circuit-depth targets to earn the other two. Stars from different successful designs add up.</p>${targets.map(item=>`<p class="ppa-target ${item.awarded?'earned':''}"><span aria-label="${item.awarded?'Earned':'Not earned'}">${item.awarded?'★':'☆'}</span> <strong>${item.label}</strong>: ${esc(item.target)}${score&&result?.passed&&item.key!=='completion'?` · this circuit: ${item.value}${item.met?' ✓':''}`:item.key==='completion'&&result?.passed?' · Passed ✓':''}</p>`).join('')}${score&&result?.passed&&!score.supported?'<p>This design works, but contains parts outside the NAND scoring model, so it cannot earn the optimization stars.</p>':''}<details><summary>How the game scores a design</summary><p>NAND count expands reusable combinational blocks into two-input NAND equivalents. NOT costs one; AND costs two. Every placed gate counts, including unused gates. Circuit depth is the longest NAND path from an input to an output. Wires and terminals are free. The two thresholds are fixed teaching goals, not proven mathematical minima or a claim of global optimality. This idealized model does not estimate real chip area, delay, or power.</p><p>Try removing repeated logic to reduce the NAND count, or balancing a circuit to shorten its longest path. Check after each change: a design must still pass every test.</p></details><button class="text-button" data-design-notes>Explore circuit design →</button></section>`;
 }
 function renderNodeDetail() {
   const el=$('node-detail'); if(!el)return;
@@ -807,6 +812,7 @@ async function checkCircuit() {
     if(r.passed) {
       if(practice){toast('The worked circuit passes every check. Start fresh when you’re ready to build it.','success');return;}
       const record={...progress.completed[id],parts:graph.nodes.filter(n=>!terminal(n)).length};
+      // Completion is the first star; persist only the two optional optimization stars.
       record.stars=Object.fromEntries(starKeys.map(key=>[key,record.stars?.[key]===true||r.designScore?.[key]===true]));
       progress.completed[id]=record;save();renderSidebar();renderLearn();renderTest();showCompletion(r);
     } else {toast(r.total?`${r.correct} of ${r.total} checks passed. Let’s find the missing piece.`:r.error,'error');status(r.error,true);}
@@ -1298,7 +1304,15 @@ async function boot() {
     parts=Object.fromEntries(catalog.components.map(c=>[c.key,c]));current=catalog.levels[0];
     migrateProgress();
     const saved=readStorage('progress',{completed:{}});
-    progress={completed:Object.fromEntries(Object.entries(saved.completed||{}).filter(([id])=>catalog.levels.some(l=>String(l.id)===id)))};
+    const completed=Object.fromEntries(Object.entries(saved.completed||{}).filter(([id])=>catalog.levels.some(l=>String(l.id)===id)));
+    // Legacy powerStar is retired. Completion itself is the correctness star.
+    // Retain old NAND-count and depth achievements, but discard the old power flag.
+    for(const [id,record] of Object.entries(completed)) {
+      if(record&&typeof record==='object'&&catalog.levels.find(l=>String(l.id)===id)?.nandChallenge) {
+        record.stars={areaStar:record.stars?.areaStar===true,depthStar:record.stars?.depthStar===true};
+      }
+    }
+    progress={completed};
     lastJourney=Number(readStorage('last-lesson',1));if(!catalog.levels.some(l=>l.id===lastJourney))lastJourney=1;
     bindEvents();loadLevel(readStorage('last',1));
     if(!readStorage('welcome',false))showGuide(0);
