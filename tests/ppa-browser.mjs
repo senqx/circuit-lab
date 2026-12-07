@@ -24,7 +24,7 @@ try{
  await wait("!!document.querySelector('#start-ppa')");
  await assert("document.querySelector('#modal-content').textContent.includes('Correctness') && document.querySelector('#modal-content').textContent.includes('NAND count') && document.querySelector('#modal-content').textContent.includes('Circuit depth')",'Introduction explains the new three-star system');
  await click('#start-ppa');
- await click('#check-button');await wait("!!document.querySelector('#stay-button')");
+ await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("document.querySelector('#modal-content').textContent.includes('3/3 ★')",'Previously earned three-star completion remains three stars on a less optimized revisit');
  await assert("document.querySelector('#modal-content').textContent.includes('this circuit: 4')",'Revisited circuit is evaluated using the new NAND-count target');
  await assert("document.querySelectorAll('.completion-stars>span.earned').length===3 && document.querySelectorAll('.completion-stars svg').length===3",'Completion heading shows three retained reward stars');
@@ -40,7 +40,7 @@ try{
   {id:50,kind:'OUTPUT',width:1,x:400,y:0}],wires:[
   {from:1,output:0,to:100,input:0},{from:1,output:0,to:100,input:1},{from:100,output:0,to:50,input:0}]}};
  await js(`localStorage.setItem('signal-garden-v2:circuit:4',${JSON.stringify(JSON.stringify(notCircuit))})`);
- await click('[data-level="4"]');await click('#check-button');await wait("!!document.querySelector('#stay-button')");
+ await click('[data-level="4"]');await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("document.querySelector('#modal-content').textContent.includes('3/3 ★')",'Revisiting a partially optimized old level can earn the missing depth star under the new rule');
  await assert("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['4'].stars.areaStar&&p.completed['4'].stars.depthStar})()",'Revisiting merges newly earned optimization stars without losing old ones');
  await click('#stay-button');await click('#journey-nav');
@@ -56,7 +56,7 @@ try{
   {from:103,output:0,to:104,input:0},{from:103,output:0,to:104,input:1},
   {from:104,output:0,to:50,input:0}]}};
  await js(`localStorage.setItem('signal-garden-v2:circuit:7',${JSON.stringify(JSON.stringify(orCircuit))})`);
- await click('[data-level="7"]');await click('#check-button');await wait("!!document.querySelector('#stay-button')");
+ await click('[data-level="7"]');await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("document.querySelector('#modal-content').textContent.includes('1/3 ★')",'A new level earns its correctness star even when neither optimization target is met');
  await assert("(()=>{const p=JSON.parse(localStorage.getItem('signal-garden-v2:progress'));return p.completed['7']&&!p.completed['7'].stars.areaStar&&!p.completed['7'].stars.depthStar})()",'New completion persists without a redundant correctness flag');
  await click('#stay-button');await click('#journey-nav');
@@ -65,7 +65,7 @@ try{
  await js(`localStorage.setItem('signal-garden-v2:circuit:1',${JSON.stringify(JSON.stringify(first))})`);
  await click('[data-level="1"]');
  await assert("!document.querySelector('#start-ppa')",'Optimization introduction is shown only once');
- await click('#check-button');await wait("!!document.querySelector('#stay-button')");
+ await click('#check-button');await wait("document.querySelector('#modal').open && !!document.querySelector('#stay-button')");
  await assert("!document.querySelector('.completion-icon') && !document.querySelector('.completion-stars')",'Introductory completion omits redundant optimization stars');
  await click('#stay-button');await click('#journey-nav');
  await assert("document.querySelector('[data-level=\"1\"]').classList.contains('mastered')",'Introductory lesson is gold in the learning path');
